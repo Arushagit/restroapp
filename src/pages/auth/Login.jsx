@@ -4,6 +4,13 @@ import { UtensilsCrossed, Lock, User, ArrowRight, ShieldCheck } from 'lucide-rea
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 
+const DEMO_ACCOUNTS = [
+  { username: 'admin', password: 'admin123', label: '👔 Admin', classes: 'border-orange-200 bg-orange-50/50 hover:bg-orange-100 text-orange-900' },
+  { username: 'kitchen', password: 'kitchen123', label: '👨‍🍳 Kitchen Staff', classes: 'border-amber-200 bg-amber-50/50 hover:bg-amber-100 text-amber-900' },
+  { username: 'staff', password: 'staff123', label: '🧑‍💼 Floor Staff', classes: 'border-blue-200 bg-blue-50/50 hover:bg-blue-100 text-blue-900' },
+  { username: 'customer', password: 'customer123', label: '🍽️ Customer', classes: 'border-green-200 bg-green-50/50 hover:bg-green-100 text-green-900' },
+];
+
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -15,11 +22,11 @@ export default function Login() {
 
   const redirectPath = new URLSearchParams(location.search).get('redirect') || null;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const performLogin = async (credentials) => {
+    if (loading) return;
     setLoading(true);
     try {
-      const user = await login({ username, password });
+      const user = await login(credentials);
       toast.success(`Welcome back, ${user.username}!`);
 
       if (redirectPath) {
@@ -41,9 +48,15 @@ export default function Login() {
     }
   };
 
-  const handleQuickLogin = (uname, pwd) => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await performLogin({ username, password });
+  };
+
+  const handleQuickLogin = async (uname, pwd) => {
     setUsername(uname);
     setPassword(pwd);
+    await performLogin({ username: uname, password: pwd });
   };
 
   return (
@@ -65,41 +78,23 @@ export default function Login() {
           {/* Quick Demo Role Buttons for Interviewer */}
           <div className="space-y-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1">
-              <ShieldCheck size={13} className="text-primary" /> One-Click Demo Credentials
+              <ShieldCheck size={13} className="text-primary" /> One-Click Demo Sign In
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('admin', 'admin123')}
-                className="p-2 border border-orange-200 bg-orange-50/50 hover:bg-orange-100 text-orange-900 rounded-xl font-bold transition-colors text-left"
-              >
-                👔 Admin
-                <span className="block text-[10px] text-gray-500 font-normal">admin / admin123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('kitchen', 'kitchen123')}
-                className="p-2 border border-amber-200 bg-amber-50/50 hover:bg-amber-100 text-amber-900 rounded-xl font-bold transition-colors text-left"
-              >
-                👨‍🍳 Kitchen Staff
-                <span className="block text-[10px] text-gray-500 font-normal">kitchen / kitchen123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('staff', 'staff123')}
-                className="p-2 border border-blue-200 bg-blue-50/50 hover:bg-blue-100 text-blue-900 rounded-xl font-bold transition-colors text-left"
-              >
-                🧑‍💼 Floor Staff
-                <span className="block text-[10px] text-gray-500 font-normal">staff / staff123</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('customer', 'customer123')}
-                className="p-2 border border-green-200 bg-green-50/50 hover:bg-green-100 text-green-900 rounded-xl font-bold transition-colors text-left"
-              >
-                🍽️ Customer
-                <span className="block text-[10px] text-gray-500 font-normal">customer / customer123</span>
-              </button>
+              {DEMO_ACCOUNTS.map((acct) => (
+                <button
+                  key={acct.username}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleQuickLogin(acct.username, acct.password)}
+                  className={`p-2 border rounded-xl font-bold transition-colors text-left disabled:opacity-50 ${acct.classes}`}
+                >
+                  {acct.label}
+                  <span className="block text-[10px] text-gray-500 font-normal">
+                    {acct.username} / {acct.password}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 

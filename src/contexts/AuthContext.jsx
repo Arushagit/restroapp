@@ -8,21 +8,30 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const clearStoredTokens = useCallback(() => {
+    sessionStorage.removeItem('access_token');
+    sessionStorage.removeItem('refresh_token');
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+  }, []);
+
   const fetchProfile = useCallback(async () => {
     try {
       const { data } = await getProfile();
       setUser(data);
     } catch {
       setUser(null);
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      clearStoredTokens();
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clearStoredTokens]);
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    // Always start fresh visits logged out; only restore session within active tab
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    const token = sessionStorage.getItem('access_token');
     if (token) {
       fetchProfile();
     } else {
@@ -32,15 +41,15 @@ export function AuthProvider({ children }) {
 
   const login = async (credentials) => {
     const { data } = await api.post('/auth/login/', credentials);
-    localStorage.setItem('access_token', data.access);
-    localStorage.setItem('refresh_token', data.refresh);
+    sessionStorage.setItem('access_token', data.access);
+    sessionStorage.setItem('refresh_token', data.refresh);
     const profileRes = await getProfile();
     setUser(profileRes.data);
     return profileRes.data;
   };
 
   const logout = () => {
-    localStorage.clear();
+    clearStoredTokens();
     setUser(null);
   };
 

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { UtensilsCrossed, ArrowRight, Clock, Award, ShieldCheck, Flame, ShoppingBag, Plus } from 'lucide-react';
+import { UtensilsCrossed, ArrowRight, Clock, Award, ShieldCheck, Flame, Plus, RefreshCw } from 'lucide-react';
 import { getCategories, getFeaturedItems } from '../../api/menu';
 import { useCart } from '../../contexts/CartContext';
 import { useToast } from '../../components/ui/Toast';
@@ -14,76 +14,39 @@ export default function Home() {
   const { addToCart } = useCart();
   const toast = useToast();
 
-  useEffect(() => {
-    // After 4s still loading → show "waking up server" hint (Render cold start)
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    setSlowLoad(false);
+
+    // After 4s still loading -> show subtle "waking up server" hint (Render cold start)
     const slowTimer = setTimeout(() => setSlowLoad(true), 4000);
 
-    async function loadData() {
-      try {
-        const [catRes, featRes] = await Promise.all([
-          getCategories(),
-          getFeaturedItems()
-        ]);
-        setCategories(catRes.data || []);
-        setFeatured(featRes.data || []);
-      } catch (err) {
-        console.error('Error loading home data:', err);
-        setError(true);
-      } finally {
-        clearTimeout(slowTimer);
-        setSlowLoad(false);
-        setLoading(false);
-      }
+    try {
+      const [catRes, featRes] = await Promise.all([
+        getCategories(),
+        getFeaturedItems()
+      ]);
+      setCategories(catRes.data || []);
+      setFeatured(featRes.data || []);
+    } catch (err) {
+      console.error('Error loading home data:', err);
+      setError(true);
+    } finally {
+      clearTimeout(slowTimer);
+      setSlowLoad(false);
+      setLoading(false);
     }
-    loadData();
-    return () => clearTimeout(slowTimer);
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleQuickAdd = (item) => {
     addToCart(item, 1);
     toast.success(`Added ${item.name} to cart!`);
   };
-
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center px-4">
-        <div className="w-14 h-14 rounded-2xl bg-orange-50 flex items-center justify-center animate-pulse">
-          <UtensilsCrossed size={28} className="text-primary" />
-        </div>
-        <div>
-          <p className="text-base font-semibold text-charcoal">Loading RestroFlow…</p>
-          {slowLoad && (
-            <p className="text-sm text-gray-400 mt-1 max-w-xs">
-              ☕ Waking up the server — this takes ~30s on first load. Hang tight!
-            </p>
-          )}
-        </div>
-        <div className="w-48 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-          <div className="h-full bg-primary rounded-full animate-[loading_1.5s_ease-in-out_infinite]" style={{width:'60%'}} />
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center px-4">
-        <div className="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center">
-          <UtensilsCrossed size={28} className="text-red-400" />
-        </div>
-        <div>
-          <p className="text-base font-semibold text-charcoal">Could not reach the server</p>
-          <p className="text-sm text-gray-400 mt-1">The backend may be starting up. Please refresh in 30 seconds.</p>
-        </div>
-        <button
-          onClick={() => { setError(false); setLoading(true); window.location.reload(); }}
-          className="px-5 py-2.5 bg-primary text-white text-sm font-bold rounded-xl hover:bg-primary-dark transition-colors"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-16 pb-16">
@@ -183,13 +146,40 @@ export default function Home() {
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-primary">Handpicked Selections</span>
             <h2 className="text-3xl font-extrabold text-charcoal">Browse Categories</h2>
+            {loading && slowLoad && (
+              <p className="text-xs text-gray-400 mt-1">
+                ☕ Waking up the menu server — dishes will appear shortly…
+              </p>
+            )}
           </div>
           <Link to="/menu" className="text-sm font-bold text-primary hover:underline flex items-center gap-1">
             See All <ArrowRight size={16} />
           </Link>
         </div>
 
-        {categories.length === 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-3 animate-pulse">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-50" />
+                <div className="h-4 bg-gray-100 rounded w-2/3 mx-auto" />
+                <div className="h-3 bg-gray-100 rounded w-5/6 mx-auto" />
+                <div className="h-5 bg-orange-50 rounded-full w-16 mx-auto" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="bg-white rounded-2xl border border-red-100 p-8 text-center space-y-3">
+            <p className="text-sm font-semibold text-charcoal">Could not load menu categories right now</p>
+            <p className="text-xs text-gray-400">The backend server may still be starting up. You can still browse or sign in.</p>
+            <button
+              onClick={loadData}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary-dark transition-colors"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        ) : categories.length === 0 ? (
           <div className="text-center py-12 text-gray-400">
             <UtensilsCrossed size={40} className="mx-auto mb-3 opacity-30" />
             <p className="text-sm">No categories yet — check back soon!</p>
@@ -218,7 +208,7 @@ export default function Home() {
       </section>
 
       {/* Featured Items Grid */}
-      {featured.length > 0 && (
+      {(loading || featured.length > 0) && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between mb-8">
             <div>
@@ -230,42 +220,55 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featured.slice(0, 6).map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition-all flex flex-col"
-              >
-                <div className="p-5 flex-1 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center border ${item.food_type === 'veg' ? 'border-green-600' : 'border-red-600'}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${item.food_type === 'veg' ? 'bg-green-600' : 'bg-red-600'}`} />
-                      </span>
-                      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{item.category_name}</span>
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="bg-white rounded-2xl border border-gray-100 p-5 h-48 animate-pulse space-y-3">
+                  <div className="h-3 bg-gray-100 rounded w-1/3" />
+                  <div className="h-5 bg-gray-100 rounded w-2/3" />
+                  <div className="h-3 bg-gray-100 rounded w-full" />
+                  <div className="h-8 bg-gray-100 rounded w-1/2 mt-6" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {featured.slice(0, 6).map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition-all flex flex-col"
+                >
+                  <div className="p-5 flex-1 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center border ${item.food_type === 'veg' ? 'border-green-600' : 'border-red-600'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${item.food_type === 'veg' ? 'bg-green-600' : 'bg-red-600'}`} />
+                        </span>
+                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{item.category_name}</span>
+                      </div>
+                      <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded">Featured</span>
                     </div>
-                    <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded">Featured</span>
+
+                    <h3 className="text-lg font-bold text-charcoal">{item.name}</h3>
+                    <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{item.description}</p>
                   </div>
 
-                  <h3 className="text-lg font-bold text-charcoal">{item.name}</h3>
-                  <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{item.description}</p>
-                </div>
-
-                <div className="px-5 py-4 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-gray-400 font-medium block">Price</span>
-                    <span className="text-lg font-black text-charcoal">₹{parseFloat(item.price).toFixed(2)}</span>
+                  <div className="px-5 py-4 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-gray-400 font-medium block">Price</span>
+                      <span className="text-lg font-black text-charcoal">₹{parseFloat(item.price).toFixed(2)}</span>
+                    </div>
+                    <button
+                      onClick={() => handleQuickAdd(item)}
+                      className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-orange-500/20 transition-all hover:scale-105 active:scale-95"
+                    >
+                      <Plus size={15} /> Add to Cart
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleQuickAdd(item)}
-                    className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-orange-500/20 transition-all hover:scale-105 active:scale-95"
-                  >
-                    <Plus size={15} /> Add to Cart
-                  </button>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
